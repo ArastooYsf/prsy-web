@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useSession } from "next-auth/react";
 import { CART_STORAGE_KEY, type CartItem } from "@/lib/cart";
 
 type CartContextValue = {
@@ -29,7 +30,18 @@ export function useCart() {
 // mismatch — see RouteThemeScope.tsx for the sharper version of this same
 // problem) and hydrates from storage in an effect right after mount.
 //
-// `hasHydrated` is STATE, not a ref. That distinction is load-bearing: an
+// Storage is keyed per signed-in user (`${CART_STORAGE_KEY}:<userId>`, or
+// `:guest` when signed out) — NOT one shared key — so logging out and back
+// in as a different account on the same browser can't show that account
+// someone else's in-progress cart. Confirmed via real browser testing: on
+// the old shared key, Account A's cart was still visible after logging in
+// as Account B. `loadedKey` tracks which key `items` currently reflects, so
+// an identity change mid-session (login/logout without a hard reload —
+// signIn here uses redirect:false + router.push) re-hydrates from the new
+// user's own storage instead of carrying the previous user's in-memory
+// items over.
+//
+// `loadedKey` is STATE, not a ref. That distinction is load-bearing: an
 // earlier version used a ref flipped synchronously inside the hydrate
 // effect, which a second effect (persist-on-change) read in the same
 // commit — under React 18 Strict Mode (Next.js dev's default), effects
@@ -40,31 +52,40 @@ export function useCart() {
 // reload). Because state updates don't mutate the current closure the way a
 // ref does, every effect within one commit still sees the same pre-update
 // values, so the persist effect can't act on a flag some earlier effect in
-// the same pass already flipped — it only sees `hasHydrated: true` once an
-// actual re-render has happened with the real data alongside it.
+// the same pass already flipped — it only sees the new key once an actual
+// re-render has happened with the real data alongside it.
 export default function CartProvider({ children }: { children: ReactNode }) {
+  const { data: session, status } = useSession();
+  const userId = session?.user?.id ?? null;
+
   const [items, setItems] = useState<CartItem[]>([]);
-  const [hasHydrated, setHasHydrated] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
   useEffect(() => {
+    if (status === "loading") return; // identity not resolved yet — don't guess which cart to show
+    const key = `${CART_STORAGE_KEY}:${userId ?? "guest"}`;
+    if (key === loadedKey) return;
+
+    let next: CartItem[] = [];
     try {
-      const raw = window.localStorage.getItem(CART_STORAGE_KEY);
-      if (raw) setItems(JSON.parse(raw));
+      const raw = window.localStorage.getItem(key);
+      if (raw) next = JSON.parse(raw);
     } catch {
       // Corrupt/blocked storage — start from an empty cart rather than crash.
     }
-    setHasHydrated(true);
-  }, []);
+    setItems(next);
+    setLoadedKey(key);
+  }, [status, userId, loadedKey]);
 
   useEffect(() => {
-    if (!hasHydrated) return;
+    if (!loadedKey) return;
     try {
-      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+      window.localStorage.setItem(loadedKey, JSON.stringify(items));
     } catch {
       // Storage full/blocked (private mode) — the cart still works for this
       // tab's session, it just won't survive a reload.
     }
-  }, [items, hasHydrated]);
+  }, [items, loadedKey]);
 
   const addItem: CartContextValue["addItem"] = (item, quantity = 1) => {
     setItems((prev) => {

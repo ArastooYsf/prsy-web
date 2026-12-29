@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { isValidNationalIdFormat } from "@/lib/validation";
 
 // Shape of the `company` object POST /api/legal-entity/inquire returns on
 // success — already interpreted server-side (src/lib/national-id-verification.ts),
@@ -106,7 +107,7 @@ export default function NationalIdInquiryField({ value, onChange, error, disable
         />
         <button
           type="button"
-          disabled={disabled || state.status === "loading" || !value.trim()}
+          disabled={disabled || state.status === "loading" || !isValidNationalIdFormat(value)}
           onClick={runInquiry}
           className="shrink-0 rounded-lg border border-accent-500/40 px-4 text-sm font-semibold text-accent-400 transition-colors hover:bg-accent-500/10 disabled:cursor-not-allowed disabled:opacity-50"
         >

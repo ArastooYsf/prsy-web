@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ToastProvider";
 import NationalIdInquiryField from "@/components/NationalIdInquiryField";
-import { isValidEmail, isValidIranPhone } from "@/lib/validation";
+import { isValidEmail, isValidIranPhone, containsWhitespace } from "@/lib/validation";
 
 const inputClass =
   "w-full rounded-lg border border-foreground/10 bg-foreground/5 px-4 py-3 text-sm text-foreground placeholder:text-foreground/40 outline-none transition-colors focus:border-accent-500/50";
@@ -61,6 +61,10 @@ export default function CustomerForm({
 
     if (mode === "create" && (!isValidEmail(email) || password.length < 8)) {
       showToast("ایمیل معتبر الزامی و رمز عبور باید حداقل ۸ کاراکتر باشد.", "error");
+      return;
+    }
+    if (mode === "create" && containsWhitespace(password)) {
+      showToast("رمز عبور نباید شامل فاصله باشد.", "error");
       return;
     }
     if (phone.trim() && !isValidIranPhone(phone)) {

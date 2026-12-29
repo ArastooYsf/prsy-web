@@ -14,6 +14,7 @@ import PageViewTracker from "@/components/PageViewTracker";
 import SessionProviderWrapper from "@/components/SessionProviderWrapper";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
 import OfflineBanner from "@/components/OfflineBanner";
+import FloatingContactButtons from "@/components/FloatingContactButtons";
 import { ScrollProgress } from "@/components/layout/ScrollProgress";
 import ToastProvider from "@/components/ToastProvider";
 import { getFooterContact, getFooterEditableContent, getHeaderNavLabels, getSiteLogo, getDownloadsContent, getTrustSeals } from "@/lib/site-content";
@@ -229,6 +230,7 @@ export default async function RootLayout({
             </SessionProviderWrapper>
             <CookieConsentBanner />
             <OfflineBanner />
+            <FloatingContactButtons phoneHref={footerContact.phoneHref} />
           </OverlayCoordinatorProvider>
         </RouteThemeScope>
       </body>

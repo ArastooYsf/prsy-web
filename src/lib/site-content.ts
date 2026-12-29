@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { linkifyKnownPhrases } from "@/lib/site-section-links";
@@ -121,14 +121,28 @@ async function loadSiteContentMap(): Promise<Record<string, string>> {
 }
 
 /**
- * Cached read of the whole site_content table. Revalidated on-demand via
- * revalidateTag(SITE_CONTENT_TAG) whenever the admin panel saves content,
- * plus a 5-minute time-based fallback.
+ * Read of the whole site_content table, deduped per-request via React's
+ * cache() — every getXxxContent() below (hero, footer, about, ...) calls
+ * this, and the root layout alone fans out to 6+ of them in one Promise.all,
+ * so without this a single page view would run that many separate queries
+ * for the exact same ~20-row table.
+ *
+ * This used to be next/cache's unstable_cache (tagged + revalidated via
+ * revalidateTag(SITE_CONTENT_TAG) on every admin save, 5-minute fallback
+ * otherwise) — swapped out because that cache is per-SERVER-PROCESS: on a
+ * host that runs more than one Node worker (this app deploys to cPanel,
+ * where that's common via Passenger), revalidateTag() only cleared the
+ * worker that handled the admin's save request, so visitors landing on a
+ * different worker kept seeing the old content for up to 5 minutes — "some
+ * saves don't apply" exactly as reported. react's cache() only memoizes
+ * within a single request's render, never across requests or processes, so
+ * there is no cross-worker staleness window to begin with — every request,
+ * on every worker, reads the current DB row. Every page that reads site
+ * content is already force-dynamic (confirmed in `next build` output — no
+ * static/ISR page reads this table), so there's no route-level cache this
+ * also needs to defeat.
  */
-export const getSiteContentMap = unstable_cache(loadSiteContentMap, ["site-content-map"], {
-  tags: [SITE_CONTENT_TAG],
-  revalidate: 300,
-});
+export const getSiteContentMap = cache(loadSiteContentMap);
 
 function parseJsonArray<T>(raw: string | undefined, fallback: T[]): T[] {
   if (!raw) return fallback;

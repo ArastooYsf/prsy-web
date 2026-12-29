@@ -166,6 +166,18 @@ export function orderStatusEmail({
   });
 }
 
+export function passwordResetEmail({ link }: { link: string }): string {
+  return emailLayout({
+    title: "بازیابی رمز عبور",
+    bodyHtml: `
+      <p style="margin:0 0 8px;color:${TEXT};font-weight:bold;">درخواست بازیابی رمز عبور</p>
+      <p style="margin:0;color:${MUTED};">برای تنظیم رمز عبور جدید حساب کاربری‌تان در پویش راه صنعت یاشار، روی دکمه‌ی زیر کلیک کنید.</p>
+      ${ctaButton("تنظیم رمز عبور جدید", link)}
+      <p style="margin:16px 0 0;color:${MUTED};font-size:12px;">این لینک تا ۳۰ دقیقه دیگر معتبر است. اگر این درخواست از طرف شما نبوده، این پیام را نادیده بگیرید و رمز عبورتان همچنان بدون تغییر باقی می‌ماند.</p>
+    `,
+  });
+}
+
 export function accountSecurityAlertEmail({ title, message }: { title: string; message: string }): string {
   return emailLayout({
     title,

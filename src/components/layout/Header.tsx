@@ -11,9 +11,10 @@ import {
 	useSpring,
 	useTransform,
 } from 'framer-motion';
+import { useSession, signOut } from 'next-auth/react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ShoppingCart } from 'lucide-react';
+import { ShoppingCart, User, LogOut } from 'lucide-react';
 import { MenuToggleIcon } from '@/components/layout/MenuToggleIcon';
 import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { ProductsMegaMenu } from '@/components/layout/ProductsMegaMenu';
@@ -140,6 +141,8 @@ export function Header({
 	const isLightTheme = siteTheme?.theme !== 'dark';
 	const isOffline = useOnlineStatus();
 	const { totalCount: cartCount } = useCart();
+	const { status: authStatus } = useSession();
+	const isAuthenticated = authStatus === 'authenticated';
 
 	// The mobile drawer is `position:fixed`, so its `top` offset has to match
 	// the header's actual rendered height in px — not a hardcoded Tailwind
@@ -179,7 +182,34 @@ export function Header({
 	// event fires (the "change" subscription below only fires on changes,
 	// not once with the current value on subscribe).
 	const [scrolled, setScrolled] = React.useState(() => scrollY.get() > 10);
-	useMotionValueEvent(scrollY, 'change', (latest) => setScrolled(latest > 10));
+	// `scrolled` has zero visual effect below `lg` (every class it drives is
+	// `lg:`-prefixed) — but without this guard, `setScrolled` still fires on
+	// every single px the threshold is crossed, re-rendering the whole header
+	// (including the hover-bump SVG path math) for no visible change. iOS's
+	// elastic overscroll bounce near the top of the page crosses that
+	// threshold back and forth many times a second, which is exactly the
+	// scenario already called out below for the other scroll-reactive
+	// effects — this closes the one case that wasn't also gated off on
+	// mobile, and was the remaining candidate for the "stutters then jumps"
+	// scroll glitch (the real elastic-bounce physics that trigger it only
+	// exist in WebKit/iOS Safari, so this can't be reproduced or re-verified
+	// in a Chromium-based sandbox — this fix is the documented pattern this
+	// file already established for the identical class of bug, applied to
+	// the one spot it had been missed, not an empirically-confirmed repro).
+	const isDesktopRef = React.useRef(true);
+	React.useEffect(() => {
+		const mql = window.matchMedia('(min-width: 1024px)');
+		isDesktopRef.current = mql.matches;
+		const onChange = (e: MediaQueryListEvent) => {
+			isDesktopRef.current = e.matches;
+		};
+		mql.addEventListener('change', onChange);
+		return () => mql.removeEventListener('change', onChange);
+	}, []);
+	useMotionValueEvent(scrollY, 'change', (latest) => {
+		if (!isDesktopRef.current) return;
+		setScrolled(latest > 10);
+	});
 
 	const glowProgress = useSpring(useTransform(scrollY, [0, GLOW_DISTANCE], [0, 1], { clamp: true }), {
 		stiffness: 400,
@@ -502,7 +532,12 @@ export function Header({
 				stays cheap. */}
 			<motion.div
 				aria-hidden
-				className="pointer-events-none absolute inset-0 rounded-[inherit] will-change-[opacity]"
+				// Desktop-only (hidden on mobile), same reasoning as the lift
+				// shadow/backdrop-blur above: this opacity still rides scrollY
+				// every frame, and now that `scrolled` itself is gated to desktop
+				// too, there's no remaining scroll-reactive header effect left
+				// running on mobile at all.
+				className="pointer-events-none absolute inset-0 hidden rounded-[inherit] will-change-[opacity] lg:block"
 				style={{ boxShadow: glowShadow, opacity: glowProgress }}
 			/>
 
@@ -669,6 +704,37 @@ export function Header({
 					<AuthNavLink variant="icon" />
 					<ThemeToggleButton />
 				</div>
+				{/* Mobile-only: theme toggle and the auth slot sit directly on the bar
+					itself (not buried in the hamburger drawer) since they're reached
+					far more often than the rest of the drawer's contents. The auth
+					slot swaps identity rather than growing: logged out it's "ورود"
+					(login), logged in it becomes the cart (the thing a logged-in
+					visitor actually needs quick access to) — "حساب کاربری" and
+					"خروج از حساب" move into the drawer instead, see below, since the
+					bar has no room for a third icon. */}
+				<div className="flex items-center gap-1.5 lg:hidden">
+					<ThemeToggleButton />
+					{authStatus === 'loading' ? (
+						<div className="h-9 w-9" aria-hidden />
+					) : isAuthenticated ? (
+						<Button size="icon" variant="outline" className="relative h-9 w-9" asChild>
+							<Link href="/cart" aria-label="سبد خرید">
+								<ShoppingCart className="size-[18px]" />
+								{cartCount > 0 && (
+									<span className="absolute -left-1.5 -top-1.5 flex min-w-[18px] items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-bold leading-[18px] text-primary-foreground">
+										{formatNumber(cartCount)}
+									</span>
+								)}
+							</Link>
+						</Button>
+					) : (
+						<Button size="icon" variant="outline" className="h-9 w-9" asChild>
+							<Link href="/login" aria-label="ورود">
+								<User className="size-[18px]" />
+							</Link>
+						</Button>
+					)}
+				</div>
 				<Button
 					ref={toggleButtonRef}
 					size="icon"
@@ -736,19 +802,42 @@ export function Header({
 							className="hover:shadow-lg hover:shadow-accent-500/30"
 							onNavigate={() => setOpen(false)}
 						/>
-						<Button variant="outline" className="w-full" asChild>
-							<Link href="/cart" onClick={() => setOpen(false)}>
-								<ShoppingCart className="size-4" />
-								سبد خرید
-								{cartCount > 0 && (
-									<span className="mr-1 rounded-full bg-accent-500 px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
-										{formatNumber(cartCount)}
-									</span>
-								)}
-							</Link>
-						</Button>
-						<AuthNavLink variant="block" onNavigate={() => setOpen(false)} />
-						<ThemeToggleButton fullWidth />
+						{/* Cart and theme are reachable straight from the bar now (see
+							above) — logged out, cart still needs a way in from here since
+							the bar's auth slot is "ورود" until login; logged in, both are
+							redundant with the bar and dropped to leave room for the
+							account/logout actions below (the earlier overflow bug in this
+							drawer was exactly this list growing past the viewport, so
+							nothing stays here that already has a home on the bar). */}
+						{!isAuthenticated && (
+							<Button variant="outline" className="w-full" asChild>
+								<Link href="/cart" onClick={() => setOpen(false)}>
+									<ShoppingCart className="size-4" />
+									سبد خرید
+									{cartCount > 0 && (
+										<span className="mr-1 rounded-full bg-accent-500 px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+											{formatNumber(cartCount)}
+										</span>
+									)}
+								</Link>
+							</Button>
+						)}
+						{isAuthenticated && (
+							<>
+								<AuthNavLink variant="block" onNavigate={() => setOpen(false)} />
+								<Button
+									variant="outline"
+									className="w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+									onClick={() => {
+										setOpen(false);
+										signOut({ callbackUrl: '/' });
+									}}
+								>
+									<LogOut className="size-4" />
+									خروج از حساب
+								</Button>
+							</>
+						)}
 					</div>
 				</div>
 			</div>

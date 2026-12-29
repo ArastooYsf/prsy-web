@@ -50,6 +50,13 @@ model User {
   // code is issued, checked against MAX_ATTEMPTS before comparing so a
   // spent-out code can't keep being guessed at.
   emailVerificationAttempts    Int            @default(0)
+  // SHA-256 of a single-use "forgot password" link token — see
+  // src/lib/password-reset.ts. null outside an active reset request; a
+  // 256-bit random token (not a short guessable code), so expiry is the
+  // only time-based guard it needs. Cleared on successful reset, or
+  // replaced wholesale by a fresh request.
+  passwordResetTokenHash       String?
+  passwordResetTokenExpires    DateTime?
   password                     String
   name                         String?
   // Optional handle collected at signup (register step 2) — not used for

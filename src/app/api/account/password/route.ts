@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { actorFromSession, logEvent } from "@/lib/logger";
 import { notifyAccountSecurityChange } from "@/lib/notifications/events";
+import { containsWhitespace } from "@/lib/validation";
 
 export async function PATCH(request: Request) {
   const session = await getServerSession(authOptions);
@@ -19,6 +20,9 @@ export async function PATCH(request: Request) {
 
   if (newPassword.length < 8) {
     return NextResponse.json({ error: "رمز عبور جدید باید حداقل ۸ کاراکتر باشد." }, { status: 400 });
+  }
+  if (containsWhitespace(newPassword)) {
+    return NextResponse.json({ error: "رمز عبور جدید نباید شامل فاصله باشد." }, { status: 400 });
   }
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: session.user.id } });

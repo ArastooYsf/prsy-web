@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sanitizePlainText } from "@/lib/sanitize";
-import { isValidEmail, isValidIranPhone } from "@/lib/validation";
+import { isValidEmail, isValidIranPhone, containsWhitespace } from "@/lib/validation";
 import { verifyNationalId, summarizeOutcome } from "@/lib/national-id-verification";
 import { actorFromSession, logEvent } from "@/lib/logger";
 
@@ -46,6 +46,9 @@ export async function POST(request: Request) {
   }
   if (password.length < 8) {
     return NextResponse.json({ error: "رمز عبور باید حداقل ۸ کاراکتر باشد." }, { status: 400 });
+  }
+  if (containsWhitespace(password)) {
+    return NextResponse.json({ error: "رمز عبور نباید شامل فاصله باشد." }, { status: 400 });
   }
   if (customerType === "LEGAL" && (!companyName?.trim() || !nationalId?.trim())) {
     return NextResponse.json({ error: "نام شرکت و شناسه ملی برای مشتری حقوقی الزامی است." }, { status: 400 });

@@ -10,7 +10,7 @@ import RegisterStepper from "@/components/RegisterStepper";
 import PasswordStrengthMeter from "@/components/PasswordStrengthMeter";
 import NationalIdInquiryField from "@/components/NationalIdInquiryField";
 import { useToast } from "@/components/ToastProvider";
-import { isValidEmail, isValidUsername } from "@/lib/validation";
+import { isValidEmail, isValidUsername, containsWhitespace } from "@/lib/validation";
 import PasswordInput from "@/components/ui/PasswordInput";
 
 const inputClass =
@@ -100,6 +100,7 @@ export default function RegisterForm() {
     const errors: FieldErrors = {};
     if (!isValidEmail(email)) errors.email = "ایمیل معتبر نیست.";
     if (password.length < 8) errors.password = "رمز عبور باید حداقل ۸ کاراکتر باشد.";
+    else if (containsWhitespace(password)) errors.password = "رمز عبور نباید شامل فاصله باشد.";
     else if (password !== confirmPassword) errors.confirmPassword = "رمز عبور و تکرار آن یکسان نیستند.";
     if (!acceptedTerms) errors.terms = "برای ثبت‌نام باید قوانین و مقررات را بپذیرید.";
     if (!turnstileToken) errors.turnstile = "لطفاً تأیید کنید که ربات نیستید.";

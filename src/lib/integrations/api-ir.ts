@@ -32,15 +32,11 @@ const COMPANY_INFO_PATH = "/api/sw1/CompanyInfo";
 const SANDBOX_ECHO_PATH = "/api/Sandbox/Echo";
 const REQUEST_TIMEOUT_MS = 10_000;
 
-// Iran's شناسه ملی اشخاص حقوقی (legal-entity national ID) is exactly 11
-// digits. Checked before spending a paid api.ir call on input that can't
-// possibly be valid — api.ir's own response is still the authority on
-// whether a well-formed ID actually exists/is active.
-const NATIONAL_ID_PATTERN = /^\d{11}$/;
-
-export function isValidNationalIdFormat(nationalId: string): boolean {
-  return NATIONAL_ID_PATTERN.test(nationalId.trim());
-}
+// Re-exported for existing importers (checked before spending a paid api.ir
+// call on input that can't possibly be valid) — the actual implementation
+// lives in validation.ts so client components can use it too without
+// bundling this server-only fetch client.
+export { isValidNationalIdFormat } from "@/lib/validation";
 
 /** The one envelope shape every api.ir endpoint (and callApiIr's synthesized failures) returns. */
 export type ApiIrResult<T> = { success: boolean; code: number; message: string | null; data: T | null };

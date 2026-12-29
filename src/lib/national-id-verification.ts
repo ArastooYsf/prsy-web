@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { getCompanyInfo, isValidNationalIdFormat, type CompanyInfoResponse } from "@/lib/integrations/api-ir";
+import { toPersianDigits } from "@/lib/format-number";
 
 // Business-rule layer on top of the raw api.ir envelope (src/lib/integrations/api-ir.ts
 // stays a faithful, schema-exact client with no opinions of its own). Every
@@ -27,7 +28,18 @@ export function interpretCompanyInfo(response: CompanyInfoResponse): NationalIdV
       companyType: null,
       active: null,
       dissolved: false,
-      message: response.message?.trim() || "استعلام شناسه ملی ناموفق بود.",
+      // api.ir's own `message` is already written to be shown to the user as-is
+      // (their OpenAPI spec calls it "قابل نمایش به کاربر") and in practice
+      // differs per failure reason (invalid ID, not found, token invalid, ...),
+      // so forwarding it verbatim is what actually gives distinct per-case text.
+      // ponytail: api.ir only leaves `code` with no `message` on some failures,
+      // and their docs/dev-panel don't publish a code→meaning table (checked:
+      // no API_IR_TOKEN in this env, and the OpenAPI schema just calls `code`
+      // "numeric, equivalent to message, optional" — no enum). Until someone
+      // with panel access captures real codes for "not found" / "invalid" /
+      // "service down" and we build a lookup table, this falls back to the
+      // bare code so at least different failures don't render identical text.
+      message: response.message?.trim() || `استعلام شناسه ملی ناموفق بود (کد خطا: ${toPersianDigits(response.code)}).`,
     };
   }
 

@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { sanitizePlainText } from "@/lib/sanitize";
 import { verifyTurnstileToken } from "@/lib/turnstile";
-import { isValidEmail, isValidUsername } from "@/lib/validation";
+import { isValidEmail, isValidUsername, containsWhitespace } from "@/lib/validation";
 import { verifyNationalId, summarizeOutcome } from "@/lib/national-id-verification";
 import { logEvent } from "@/lib/logger";
 import {
@@ -41,6 +41,9 @@ export async function POST(request: Request) {
   }
   if (password.length < 8) {
     return NextResponse.json({ error: "رمز عبور باید حداقل ۸ کاراکتر باشد." }, { status: 400 });
+  }
+  if (containsWhitespace(password)) {
+    return NextResponse.json({ error: "رمز عبور نباید شامل فاصله باشد." }, { status: 400 });
   }
   if (username !== null && !isValidUsername(username)) {
     return NextResponse.json({ error: "نام کاربری باید ۳ تا ۳۰ کاراکتر و شامل حروف انگلیسی، عدد یا _ باشد." }, { status: 400 });

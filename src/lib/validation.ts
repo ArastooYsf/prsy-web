@@ -35,3 +35,21 @@ export function isValidIranPhone(phone: string): boolean {
   const cleaned = normalizeDigits(phone).replace(/[\s\-()]/g, "");
   return IRAN_MOBILE_RE.test(cleaned);
 }
+
+// Iran's شناسه ملی اشخاص حقوقی (legal-entity national ID) is exactly 11
+// digits. Lives here (not api-ir.ts) so client components — e.g. the
+// "استعلام" button's disabled state — can check format without bundling the
+// server-only api.ir fetch client.
+const NATIONAL_ID_RE = /^\d{11}$/;
+
+export function isValidNationalIdFormat(nationalId: string): boolean {
+  return NATIONAL_ID_RE.test(nationalId.trim());
+}
+
+// A space in a password is almost always an accident (autofill padding, a
+// mobile keyboard's autocomplete) rather than intentional — rejected at
+// input time instead of silently stripped, so the user isn't later locked
+// out by a stored password that's invisibly different from what they typed.
+export function containsWhitespace(value: string): boolean {
+  return /\s/.test(value);
+}

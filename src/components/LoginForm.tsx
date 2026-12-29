@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { signIn } from "next-auth/react";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import { useToast } from "@/components/ToastProvider";
@@ -185,9 +186,14 @@ export default function LoginForm() {
       </div>
 
       <div>
-        <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground/80">
-          رمز عبور
-        </label>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <label htmlFor="password" className="text-sm font-medium text-foreground/80">
+            رمز عبور
+          </label>
+          <Link href="/forgot-password" className="text-xs font-medium text-accent-400 hover:underline">
+            رمز عبور را فراموش کرده‌اید؟
+          </Link>
+        </div>
         <PasswordInput
           id="password"
           name="password"
